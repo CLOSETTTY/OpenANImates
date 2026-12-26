@@ -1,0 +1,46 @@
+name: PR 13 Windows MSVC / OpenXR validation
+
+on:
+  push:
+    branches:
+      - validation/pr13-msvc
+
+permissions:
+  contents: read
+
+jobs:
+  windows-msvc:
+    if: github.repository == 'CLOSETTTY/OpenANImates'
+    runs-on: windows-latest
+    timeout-minutes: 45
+    env:
+      CARGO_TERM_COLOR: always
+      RUST_BACKTRACE: '1'
+    steps:
+      - name: Check out exact feature candidate
+        uses: actions/checkout@v4
+        with:
+          ref: 08b17ffc960421de4dab199d31549c2bd9f465bd
+          persist-credentials: false
+      - name: Verify revision and runner tools
+        shell: pwsh
+        run: |
+          $expected = '08b17ffc960421de4dab199d31549c2bd9f465bd'
+          if ((git rev-parse HEAD).Trim() -ne $expected) { throw 'Unexpected candidate revision' }
+          $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
+          $vs = & $vswhere -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+          if (-not $vs) { throw 'MSVC x64 build tools unavailable' }
+          Write-Host "Visual Studio installation: $vs"
+          cmake --version
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          rustup toolchain install 1.95.0-x86_64-pc-windows-msvc --profile minimal
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          rustc +1.95.0-x86_64-pc-windows-msvc -vV
+      - name: Desktop (without OpenXR) native link
+        run: cargo +1.95.0-x86_64-pc-windows-msvc build --locked --target x86_64-pc-windows-msvc --profile room-dev --features desktop --bin openanimates-desktop
+      - name: Room development feature check
+        run: cargo +1.95.0-x86_64-pc-windows-msvc check --locked --target x86_64-pc-windows-msvc --profile room-dev --features room-dev --bin openanimates-desktop
+      - name: Windows OpenXR static loader and native link
+        run: cargo +1.95.0-x86_64-pc-windows-msvc build --locked --target x86_64-pc-windows-msvc --profile room-dev --features vr --bin openanimates-desktop
+      - name: OpenXR protocol and lifecycle mock tests
+        run: cargo +1.95.0-x86_64-pc-windows-msvc test --locked --target x86_64-pc-windows-msvc --profile room-dev --features vr --test openxr
