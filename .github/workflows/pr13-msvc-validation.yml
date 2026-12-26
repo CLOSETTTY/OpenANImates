@@ -1,4 +1,4 @@
-name: PR 13 Windows MSVC / OpenXR validation
+name: PR 13 Windows MSVC / OpenXR baseline comparison
 
 on:
   push:
@@ -17,16 +17,16 @@ jobs:
       CARGO_TERM_COLOR: always
       RUST_BACKTRACE: '1'
     steps:
-      - name: Check out exact feature candidate
+      - name: Check out untouched upstream baseline
         uses: actions/checkout@v4
         with:
-          ref: 08b17ffc960421de4dab199d31549c2bd9f465bd
+          ref: e031eded6a4cffab48fcea0ba97900633bee347e
           persist-credentials: false
       - name: Verify revision and runner tools
         shell: pwsh
         run: |
-          $expected = '08b17ffc960421de4dab199d31549c2bd9f465bd'
-          if ((git rev-parse HEAD).Trim() -ne $expected) { throw 'Unexpected candidate revision' }
+          $expected = 'e031eded6a4cffab48fcea0ba97900633bee347e'
+          if ((git rev-parse HEAD).Trim() -ne $expected) { throw 'Unexpected baseline revision' }
           $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
           $vs = & $vswhere -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
           if (-not $vs) { throw 'MSVC x64 build tools unavailable' }
